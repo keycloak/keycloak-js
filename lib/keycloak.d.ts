@@ -575,8 +575,8 @@ declare class Keycloak {
   onAuthRefreshError? (): void
 
   /**
-  * Called if the user is logged out (will only be called if the session
-  * status iframe is enabled, or in Cordova mode).
+  * Called when the adapter clears the user's authentication state, including
+  * when a token refresh returns HTTP 400 with the OAuth error invalid_grant.
   */
   onAuthLogout? (): void
 
