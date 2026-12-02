@@ -111,7 +111,7 @@ async function fetchUsers() {
     const response = await fetch('/api/users', {
         headers: {
             accept: 'application/json',
-            authorization: `Bearer ${r"${keycloak.token}"}`
+            authorization: `Bearer ${r"${await keycloak.getToken()}"}`
         }
     });
 
@@ -119,17 +119,15 @@ async function fetchUsers() {
 }
 ----
 
-One thing to keep in mind is that the access token by default has a short life expiration so you may need to refresh the access token prior to sending the request. You refresh this token by calling the `updateToken()` method. This method returns a Promise, which makes it easy to invoke the service only if the token was successfully refreshed and displays an error to the user if it was not refreshed. For example:
+Access tokens are short-lived. `getToken()` returns the current access token, refreshing it first if needed. If `getToken()` rejects, `fetchUsers()` rejects before sending the request. For example:
 
 [source,javascript]
 ----
 try {
-    await keycloak.updateToken(30);
+    const users = await fetchUsers();
 } catch (error) {
-    console.error('Failed to refresh token:', error);
+    console.error('Failed to fetch users:', error);
 }
-
-const users = await fetchUsers();
 ----
 
 [NOTE]
@@ -629,6 +627,22 @@ try {
 } catch (error) {
     console.error('Failed to refresh the token:', error);
 }
+----
+
+*getToken()*
+
+Returns a promise that resolves with the access token, after refreshing it with `updateToken()` if needed.
+The promise is rejected if `updateToken()` fails or the user is no longer authenticated.
+
+For example:
+
+[source,javascript]
+----
+const response = await fetch('/api/users', {
+    headers: {
+        authorization: `Bearer ${r"${await keycloak.getToken()}"}`
+    }
+});
 ----
 
 *clearToken()*

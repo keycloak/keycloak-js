@@ -678,6 +678,22 @@ declare class Keycloak {
   updateToken (minValidity?: number): Promise<boolean>
 
   /**
+  * Returns the access token, after refreshing it with `updateToken()` if
+  * needed.
+  * @returns A promise that resolves with the access token, or rejects if
+  *          `updateToken()` fails or the user is no longer authenticated.
+  * @example
+  * ```js
+  * const response = await fetch('/api/users', {
+  *   headers: {
+  *     authorization: `Bearer ${await keycloak.getToken()}`
+  *   }
+  * });
+  * ```
+  */
+  getToken (): Promise<string>
+
+  /**
   * Clears authentication state, including tokens. This can be useful if
   * the application has detected the session was expired, for example if
   * updating token fails. Invoking this results in Keycloak#onAuthLogout
