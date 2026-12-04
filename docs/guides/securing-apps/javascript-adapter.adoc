@@ -631,6 +631,22 @@ try {
 }
 ----
 
+*getToken()*
+
+Returns a promise that resolves with the access token, after refreshing it with `updateToken()` if needed.
+The promise is rejected if `updateToken()` fails or the user is no longer authenticated.
+
+For example:
+
+[source,javascript]
+----
+const response = await fetch('/api/users', {
+    headers: {
+        authorization: `Bearer ${r"${await keycloak.getToken()}"}`
+    }
+});
+----
+
 *clearToken()*
 
 Clear authentication state, including tokens.
