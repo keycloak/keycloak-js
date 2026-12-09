@@ -62,6 +62,34 @@ test('preserves path-style URL fragment', async ({ page, appUrl, authServerUrl }
   expect(new URL(await page.url()).hash).toBe(fragment)
 })
 
+test('dispatches popstate after restoring hash on OAuth callback', async ({ page, appUrl, authServerUrl }) => {
+  const { executor } = await createTestBed(page, { appUrl, authServerUrl })
+  const initOptions = executor.defaultInitOptions()
+  const fragment = '#/deep/link'
+  const appUrlWithFragment = new URL(appUrl)
+
+  appUrlWithFragment.hash = fragment
+
+  await page.goto(appUrlWithFragment.toString())
+  await executor.initializeAdapter(initOptions)
+  await executor.login()
+  await executor.submitLoginForm()
+
+  // Listen before processing the callback so hash routers would observe the restore.
+  await page.evaluate(() => {
+    ;(globalThis as any).__popstateHashes = []
+    window.addEventListener('popstate', () => {
+      ;(globalThis as any).__popstateHashes.push(window.location.hash)
+    })
+  })
+
+  await executor.initializeAdapter(initOptions)
+
+  expect(new URL(await page.url()).hash).toBe(fragment)
+  const popstateHashes = await page.evaluate(() => (globalThis as any).__popstateHashes as string[])
+  expect(popstateHashes).toContain(fragment)
+})
+
 test('preserves path-style fragment with query params', async ({ page, appUrl, authServerUrl }) => {
   const { executor } = await createTestBed(page, { appUrl, authServerUrl })
   const initOptions = executor.defaultInitOptions()
