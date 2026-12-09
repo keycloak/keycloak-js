@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { expect } from '@playwright/test'
 import {
   decodeDPoPProofHeader,
@@ -7,6 +8,10 @@ import {
   loginWithDPoP
 } from '../support/dpop-helpers.ts'
 import { createTestBed, test } from '../support/testbed.ts'
+
+function sha256Base64Url (value: string): string {
+  return createHash('sha256').update(value).digest('base64url')
+}
 
 test('logs in and out with DPoP enabled (auto mode)', async ({ page, appUrl, authServerUrl }) => {
   const { executor, updateClient } = await createTestBed(page, { appUrl, authServerUrl })
@@ -472,4 +477,95 @@ test('handles concurrent fetch calls correctly', async ({ page, appUrl, authServ
   })
 
   expect(new Set(jwks).size).toBe(1)
+})
+
+test('fetch keeps DPoP ath and Authorization bound to the same token across updateToken', async ({ page, appUrl, authServerUrl }) => {
+  const { executor, updateClient } = await createTestBed(page, { appUrl, authServerUrl })
+  await enableDPoPBoundTokens(updateClient)
+  const initOptions = dpopInitOptions(executor, { mode: 'auto' })
+
+  let capturedAuthorization = ''
+  let capturedProof = ''
+
+  await page.route('**/api/dpop-race', async (route) => {
+    const headers = route.request().headers()
+    capturedAuthorization = headers.authorization ?? ''
+    capturedProof = headers.dpop ?? ''
+
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: true })
+    })
+  })
+
+  await loginWithDPoP(executor, initOptions)
+
+  const raceResult = await page.evaluate(async () => {
+    const keycloak = (globalThis as any).keycloak
+    const subtle = crypto.subtle
+    const originalDigest = subtle.digest.bind(subtle)
+    let releaseGate!: () => void
+    const gate = new Promise<void>((resolve) => {
+      releaseGate = resolve
+    })
+    let notifyWaiting!: () => void
+    const waiting = new Promise<void>((resolve) => {
+      notifyWaiting = resolve
+    })
+    let gated = false
+
+    Object.defineProperty(subtle, 'digest', {
+      configurable: true,
+      value: async (...args: Parameters<SubtleCrypto['digest']>) => {
+        if (!gated) {
+          gated = true
+          notifyWaiting()
+          await gate
+        }
+        return originalDigest(...args)
+      }
+    })
+
+    try {
+      const tokenBefore = String(keycloak.token)
+      const fetchPromise = keycloak.fetch('/api/dpop-race', {
+        headers: {
+          Authorization: `Bearer ${tokenBefore}`
+        }
+      })
+
+      await waiting
+      const refreshed = await keycloak.updateToken(-1)
+      const tokenAfter = String(keycloak.token)
+      releaseGate()
+
+      const resp = await fetchPromise
+      return {
+        status: resp.status,
+        tokenBefore,
+        tokenAfter,
+        refreshed,
+        tokenChanged: tokenBefore !== tokenAfter
+      }
+    } finally {
+      Object.defineProperty(subtle, 'digest', {
+        configurable: true,
+        value: originalDigest
+      })
+    }
+  })
+
+  expect(raceResult.refreshed).toBe(true)
+  expect(raceResult.tokenChanged).toBe(true)
+  expect(raceResult.status).toBe(200)
+  expect(capturedAuthorization).toMatch(/^DPoP /)
+  expect(capturedProof).not.toBe('')
+
+  const authToken = capturedAuthorization.slice('DPoP '.length)
+  const payload = JSON.parse(atob(capturedProof.split('.')[1]))
+
+  // ath must match the Authorization token even when updateToken raced proof generation.
+  expect(payload.ath).toBe(sha256Base64Url(authToken))
+  expect(authToken).toBe(raceResult.tokenBefore)
 })
