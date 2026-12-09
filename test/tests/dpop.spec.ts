@@ -328,6 +328,102 @@ test('fetch resolves relative URLs like regular fetch', async ({ page, appUrl, a
   expect(payload.htm).toBe('GET')
 })
 
+test('fetch builds DPoP proof from Request url and method', async ({ page, appUrl, authServerUrl }) => {
+  const { executor, updateClient } = await createTestBed(page, { appUrl, authServerUrl })
+  await enableDPoPBoundTokens(updateClient)
+  const initOptions = dpopInitOptions(executor, { mode: 'auto' })
+
+  let capturedAuthorization = ''
+  let capturedProof = ''
+  let capturedMethod = ''
+
+  await page.route('**/api/items', async (route) => {
+    const headers = route.request().headers()
+    capturedAuthorization = headers.authorization ?? ''
+    capturedProof = headers.dpop ?? ''
+    capturedMethod = route.request().method()
+
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: true })
+    })
+  })
+
+  await loginWithDPoP(executor, initOptions)
+
+  const response = await page.evaluate(async () => {
+    const keycloak = (globalThis as any).keycloak
+    const request = new Request('/api/items', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${String(keycloak.token)}`,
+        'Content-Type': 'application/json'
+      },
+      body: '{}'
+    })
+    const resp = await keycloak.fetch(request)
+    return { status: resp.status }
+  })
+
+  expect(response.status).toBe(200)
+  expect(capturedMethod).toBe('POST')
+  expect(capturedAuthorization).toMatch(/^DPoP /)
+  expect(capturedProof).not.toBe('')
+
+  const payload = JSON.parse(atob(capturedProof.split('.')[1]))
+  expect(payload.htu).toBe(`${appUrl.origin}/api/items`)
+  expect(payload.htm).toBe('POST')
+})
+
+test('fetch applies init overrides when input is a Request', async ({ page, appUrl, authServerUrl }) => {
+  const { executor, updateClient } = await createTestBed(page, { appUrl, authServerUrl })
+  await enableDPoPBoundTokens(updateClient)
+  const initOptions = dpopInitOptions(executor, { mode: 'auto' })
+
+  let capturedAuthorization = ''
+  let capturedProof = ''
+  let capturedMethod = ''
+
+  await page.route('**/api/items', async (route) => {
+    const headers = route.request().headers()
+    capturedAuthorization = headers.authorization ?? ''
+    capturedProof = headers.dpop ?? ''
+    capturedMethod = route.request().method()
+
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: true })
+    })
+  })
+
+  await loginWithDPoP(executor, initOptions)
+
+  const response = await page.evaluate(async () => {
+    const keycloak = (globalThis as any).keycloak
+    const request = new Request('/api/items', { method: 'GET' })
+    const resp = await keycloak.fetch(request, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${String(keycloak.token)}`,
+        'Content-Type': 'application/json'
+      },
+      body: '{}'
+    })
+    return { status: resp.status }
+  })
+
+  expect(response.status).toBe(200)
+  expect(capturedMethod).toBe('PUT')
+  expect(capturedAuthorization).toMatch(/^DPoP /)
+  expect(capturedProof).not.toBe('')
+
+  const payload = JSON.parse(atob(capturedProof.split('.')[1]))
+  expect(payload.htu).toBe(`${appUrl.origin}/api/items`)
+  expect(payload.htm).toBe('PUT')
+})
+
 test('fetch calls open endpoints without DPoP when no Authorization header provided', async ({ page, appUrl, authServerUrl }) => {
   const { executor, updateClient, realm } = await createTestBed(page, { appUrl, authServerUrl })
   await enableDPoPBoundTokens(updateClient)
