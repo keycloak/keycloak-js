@@ -212,6 +212,20 @@ export class TestExecutor {
     }, minValidity)
   }
 
+  async getToken (): Promise<string> {
+    await this.#assertInstantiated()
+    return await this.#page.evaluate(async () => {
+      return await ((globalThis as any).keycloak as Keycloak).getToken()
+    })
+  }
+
+  async token (): Promise<string | undefined> {
+    await this.#assertInstantiated()
+    return await this.#page.evaluate(() => {
+      return ((globalThis as any).keycloak as Keycloak).token
+    })
+  }
+
   async addTimeSkew (addition: number): Promise<void> {
     await this.#assertInstantiated()
     await this.#page.evaluate((addition) => {
