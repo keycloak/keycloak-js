@@ -669,7 +669,7 @@ The available events are:
 * *onAuthError* - Called if there was an error during authentication.
 * *onAuthRefreshSuccess* - Called when the token is refreshed.
 * *onAuthRefreshError* - Called if there was an error while trying to refresh the token.
-* *onAuthLogout* - Called if the user is logged out (will only be called if the session status iframe is enabled, or in Cordova mode).
+* *onAuthLogout* - Called when the adapter clears the user’s authentication state, including when a token refresh returns HTTP 400 with the OAuth error `invalid_grant`.
 * *onTokenExpired* - Called when the access token is expired. If a refresh token is available the token can be refreshed with updateToken, or in cases where it is not (that is, with implicit flow) you can redirect to the login screen to obtain a new access token.
 
 </@tmpl.guide>
