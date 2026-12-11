@@ -424,6 +424,13 @@ export type KeycloakInstance = Keycloak
  */
 declare class Keycloak {
   /**
+   * Throw an error instead of logging a warning whenever a deprecated feature is used,
+   * for example to find deprecated usage in a test suite before upgrading to the next major version.
+   * @default false
+   */
+  static throwOnDeprecations: boolean
+
+  /**
    * Creates a new Keycloak client instance.
    * @param config A configuration object or path to a JSON config file.
    */
