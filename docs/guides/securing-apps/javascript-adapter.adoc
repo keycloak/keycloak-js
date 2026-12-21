@@ -298,11 +298,11 @@ For more information on the DPoP standard, see the https://datatracker.ietf.org/
 DPoP key pairs are persisted in IndexedDB, scoped to the specific issuer and client ID combination. This means keys survive page reloads and browser restarts, ensuring token continuity across sessions. If IndexedDB is unavailable, the adapter falls back to in-memory storage (keys will not survive page reloads). On logout, stored keys are automatically cleared.
 
 === Initializing with DPoP
-Enabling DPoP requires passing a `useDPoP` configuration object to the `init` method. The quickest and most straightforward way to enable DPoP is:
+Enabling DPoP requires passing a `dpopConfig` configuration object to the `init` method. The quickest and most straightforward way to enable DPoP is:
 [source,javascript,subs="attributes+"]
 ----
 await keycloak.init({
-    useDPoP: { 
+    dpopConfig: { 
         mode: 'auto'
     }
 });
@@ -330,7 +330,7 @@ Setting a preferred algorithm can be done by setting `alg` to one of the support
 [source,javascript,subs="attributes+"]
 ----
 await keycloak.init({
-    useDPoP: { 
+    dpopConfig: { 
         mode: 'auto',
         alg: 'EdDSA'
     }
