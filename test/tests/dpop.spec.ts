@@ -473,3 +473,33 @@ test('handles concurrent fetch calls correctly', async ({ page, appUrl, authServ
 
   expect(new Set(jwks).size).toBe(1)
 })
+
+test('loads user info with DPoP', async ({ page, appUrl, authServerUrl }) => {
+  const { executor, updateClient } = await createTestBed(page, { appUrl, authServerUrl })
+  await enableDPoPBoundTokens(updateClient)
+  const initOptions = dpopInitOptions(executor, { mode: 'auto' })
+
+  await loginWithDPoP(executor, initOptions)
+
+  const requestPromise = page.waitForRequest('**/protocol/openid-connect/userinfo')
+  expect(await executor.loadUserInfo()).toBeTruthy()
+  const headers = await (await requestPromise).allHeaders()
+
+  expect(headers.authorization).toMatch(/^DPoP /)
+  expect(decodeDPoPProofHeader(headers.dpop).typ).toBe('dpop+jwt')
+})
+
+test('loads user profile with DPoP', async ({ page, appUrl, authServerUrl }) => {
+  const { executor, updateClient } = await createTestBed(page, { appUrl, authServerUrl })
+  await enableDPoPBoundTokens(updateClient)
+  const initOptions = dpopInitOptions(executor, { mode: 'auto' })
+
+  await loginWithDPoP(executor, initOptions)
+
+  const requestPromise = page.waitForRequest((request) => request.url().endsWith('/account') && request.method() === 'GET')
+  expect(await executor.loadUserProfile()).toBeTruthy()
+  const headers = await (await requestPromise).allHeaders()
+
+  expect(headers.authorization).toMatch(/^DPoP /)
+  expect(decodeDPoPProofHeader(headers.dpop).typ).toBe('dpop+jwt')
+})
